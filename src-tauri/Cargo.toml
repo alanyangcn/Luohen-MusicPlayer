@@ -1,0 +1,25 @@
+[package]
+name = "luohen-music-player"
+version = "0.1.0"
+description = "Luohen MusicPlayer - Cross-platform local music player built with Tauri 2"
+authors = ["Luohen"]
+edition = "2021"
+
+[lib]
+name = "luohen_music_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "protocol-asset", "tray-icon"] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "0.34", features = ["bundled"] }
+lofty = "0.22"
+walkdir = "2"
+sha2 = "0.10"
+hex = "0.4"
