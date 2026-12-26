@@ -73,3 +73,4 @@ Luohen-MusicPlayer/
 - 严格按照 `docs/DEVELOPMENT_PLAN.md` 的阶段顺序推进，每个 Phase 完成后补充验证步骤并更新进度。
 - 涉及破坏性数据库 Schema 变更时，必须提供向前兼容的 SQLite 迁移脚本。
 - 新增 Tauri 插件或文件访问权限时，同步审查 `src-tauri/capabilities/`，遵循最小权限原则。
+- **自动预览交付**：每次完成界面、图标或功能改动并重新构建 `.app` 后，自动关闭旧实例，并在项目根目录执行 `open "./src-tauri/target/release/bundle/macos/Luohen MusicPlayer.app"` 拉起最新版应用，无需用户手动执行命令。
