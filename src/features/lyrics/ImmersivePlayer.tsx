@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   ChevronDown,
   Heart,
@@ -13,13 +13,10 @@ import {
 import { CoverArt } from "@/components/CoverArt";
 import { audioEngine } from "@/lib/audioEngine";
 import { formatDurationSec } from "@/lib/format";
-import { getTrackLyrics, toAssetUrl } from "@/lib/ipc";
-import {
-  findActiveLyricIndex,
-  parseLrc,
-  type ParsedLyrics,
-} from "@/lib/lrcParser";
+import { toAssetUrl } from "@/lib/ipc";
+import { findActiveLyricIndex } from "@/lib/lrcParser";
 import { useLibraryStore } from "@/stores/libraryStore";
+import { useLyricsStore } from "@/stores/lyricsStore";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useUiStore } from "@/stores/uiStore";
 
@@ -42,38 +39,24 @@ export function ImmersivePlayer() {
   const syncTrackFavorite = usePlayerStore((s) => s._syncTrackFavorite);
   const toggleTrackFavorite = useLibraryStore((s) => s.toggleTrackFavorite);
 
-  const [lyrics, setLyrics] = useState<ParsedLyrics | null>(null);
-  const [lyricsSource, setLyricsSource] = useState<string | null>(null);
+  const lyrics = useLyricsStore((s) => s.lyrics);
+  const lyricsSource = useLyricsStore((s) => s.source);
+  const lyricsLoading = useLyricsStore((s) => s.loading);
+  const lyricOffsetSec = useLyricsStore((s) => s.offsetSec);
+  const setLyricOffsetSec = useLyricsStore((s) => s.setOffsetSec);
+  const loadForTrack = useLyricsStore((s) => s.loadForTrack);
   const activeLineRef = useRef<HTMLButtonElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     if (!isImmersiveOpen || !currentTrack) return;
-    let cancelled = false;
-    setLyrics(null);
-    setLyricsSource(null);
-    getTrackLyrics(currentTrack.path)
-      .then((payload) => {
-        if (cancelled) return;
-        if (payload) {
-          setLyrics(parseLrc(payload.rawText));
-          setLyricsSource(payload.source);
-        } else {
-          setLyrics({ synced: false, lines: [] });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setLyrics({ synced: false, lines: [] });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isImmersiveOpen, currentTrack]);
+    void loadForTrack(currentTrack);
+  }, [isImmersiveOpen, currentTrack, loadForTrack]);
 
   const activeIndex = useMemo(() => {
     if (!lyrics || !lyrics.synced) return -1;
-    return findActiveLyricIndex(lyrics.lines, currentTime);
-  }, [lyrics, currentTime]);
+    return findActiveLyricIndex(lyrics.lines, currentTime + lyricOffsetSec);
+  }, [lyrics, currentTime, lyricOffsetSec]);
 
   useEffect(() => {
     if (activeIndex >= 0 && activeLineRef.current) {
@@ -126,7 +109,7 @@ export function ImmersivePlayer() {
     duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0a0e] text-white">
+    <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#0a0a0e] text-white">
       {/* Blurred dynamic cover backdrop */}
       {bgUrl && (
         <div
@@ -136,10 +119,10 @@ export function ImmersivePlayer() {
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-black/55 to-black/85" />
 
-      {/* Top bar */}
+      {/* Top bar (with macOS traffic-light safe left inset) */}
       <header
         data-tauri-drag-region
-        className="relative z-10 flex h-14 shrink-0 items-center justify-between px-6"
+        className="relative z-10 flex h-14 shrink-0 items-center justify-between pl-24 pr-6"
       >
         <button
           type="button"
@@ -151,13 +134,53 @@ export function ImmersivePlayer() {
         </button>
 
         <div className="text-xs text-zinc-400">
-          {lyricsSource === "lrc"
-            ? "外挂 .lrc 歌词"
-            : lyricsSource === "embedded"
-              ? "内嵌歌词"
-              : "沉浸式播放"}
+          {lyricsLoading
+            ? "正在匹配同步歌词 (LRCLIB)..."
+            : lyricsSource === "lrc"
+              ? "外挂 .lrc 歌词"
+              : lyricsSource === "embedded"
+                ? "内嵌歌词"
+                : lyricsSource === "lrclib" || lyricsSource === "lrclib-cache"
+                  ? "LRCLIB 同步歌词"
+                  : lyricsSource === "live"
+                    ? "在线电台直播"
+                    : "沉浸式播放"}
         </div>
-        <div className="w-16" />
+
+        <div className="flex items-center gap-1">
+          {lyrics?.synced && (
+            <div className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2 py-1 text-[11px] text-zinc-300">
+              <button
+                type="button"
+                onClick={() =>
+                  setLyricOffsetSec(+(lyricOffsetSec - 0.5).toFixed(1))
+                }
+                className="rounded px-1.5 hover:bg-white/15"
+                title="歌词提前 0.5 秒"
+              >
+                -0.5s
+              </button>
+              <button
+                type="button"
+                onClick={() => setLyricOffsetSec(0)}
+                className="min-w-[34px] text-center tabular-nums text-zinc-400 hover:text-white"
+                title="重置歌词偏移"
+              >
+                {lyricOffsetSec > 0 ? `+${lyricOffsetSec}s` : `${lyricOffsetSec}s`}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setLyricOffsetSec(+(lyricOffsetSec + 0.5).toFixed(1))
+                }
+                className="rounded px-1.5 hover:bg-white/15"
+                title="歌词延后 0.5 秒"
+              >
+                +0.5s
+              </button>
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Main split: Cover & Controls | Lyrics */}
@@ -187,23 +210,33 @@ export function ImmersivePlayer() {
                 {currentTrack.artist} · {currentTrack.album}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                void toggleTrackFavorite(currentTrack.id).then(() => {
-                  syncTrackFavorite(currentTrack.id, !currentTrack.isFavorite);
-                });
-              }}
-              className={`rounded-full p-2 transition-colors ${
-                currentTrack.isFavorite
-                  ? "text-rose-400"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              <Heart
-                className={`h-5 w-5 ${currentTrack.isFavorite ? "fill-current" : ""}`}
-              />
-            </button>
+            {currentTrack.isOnline ? (
+              <span className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-rose-200">
+                {currentTrack.isLive
+                  ? "LIVE"
+                  : currentTrack.source === "itunes"
+                    ? "30s 试听"
+                    : "在线"}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  void toggleTrackFavorite(currentTrack.id).then(() => {
+                    syncTrackFavorite(currentTrack.id, !currentTrack.isFavorite);
+                  });
+                }}
+                className={`rounded-full p-2 transition-colors ${
+                  currentTrack.isFavorite
+                    ? "text-rose-400"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Heart
+                  className={`h-5 w-5 ${currentTrack.isFavorite ? "fill-current" : ""}`}
+                />
+              </button>
+            )}
           </div>
 
           {/* Progress */}
@@ -282,11 +315,15 @@ export function ImmersivePlayer() {
 
         {/* Right: Synced Lyrics */}
         <div className="flex h-full max-h-[68vh] flex-col overflow-y-auto px-4 py-12">
-          {!lyrics || lyrics.lines.length === 0 ? (
+          {lyricsLoading ? (
+            <div className="my-auto text-center text-sm text-zinc-400">
+              正在从 LRCLIB 匹配同步歌词...
+            </div>
+          ) : !lyrics || lyrics.lines.length === 0 ? (
             <div className="my-auto text-center text-sm text-zinc-400">
               <p>暂无歌词</p>
               <p className="mt-2 text-xs text-zinc-500">
-                支持自动读取同目录同名 `.lrc` 文件或音频内嵌歌词标签
+                已自动尝试读取本地 .lrc、内嵌标签及 LRCLIB 开源同步歌词库
               </p>
             </div>
           ) : (

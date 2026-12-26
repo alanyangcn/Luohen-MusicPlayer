@@ -1,11 +1,17 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { LogicalSize } from "@tauri-apps/api/dpi";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
+  CatalogPage,
   FolderRecord,
   LyricsPayload,
+  OnlineSearchPage,
   Playlist,
+  QqStatus,
+  QqPlaylist,
   ScanProgressEvent,
   ScanSummary,
   Track,
@@ -17,6 +23,9 @@ export function isTauriRuntime(): boolean {
 
 export function toAssetUrl(filePath: string | null | undefined): string | null {
   if (!filePath) return null;
+  if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
+    return filePath;
+  }
   if (!isTauriRuntime()) return filePath;
   return convertFileSrc(filePath);
 }
@@ -136,3 +145,141 @@ export async function removeTrackFromPlaylist(
 ): Promise<void> {
   await invoke<void>("remove_track_from_playlist", { playlistId, trackId });
 }
+
+export async function searchOnlineTracks(
+  query: string,
+  limit = 20,
+  offset = 0
+): Promise<OnlineSearchPage> {
+  if (!isTauriRuntime()) return { items: [], hasMore: false, nextOffset: 0 };
+  return invoke<OnlineSearchPage>("search_online_tracks", {
+    query,
+    limit,
+    offset,
+  });
+}
+
+export async function getTrendingOnlineTracks(
+  limit = 20,
+  offset = 0
+): Promise<OnlineSearchPage> {
+  if (!isTauriRuntime()) return { items: [], hasMore: false, nextOffset: 0 };
+  return invoke<OnlineSearchPage>("get_trending_online_tracks", {
+    limit,
+    offset,
+  });
+}
+
+export async function searchOnlineRadio(
+  query?: string,
+  category?: string,
+  limit = 20,
+  offset = 0
+): Promise<OnlineSearchPage> {
+  if (!isTauriRuntime()) return { items: [], hasMore: false, nextOffset: 0 };
+  return invoke<OnlineSearchPage>("search_online_radio", {
+    query: query ?? null,
+    category: category ?? null,
+    limit,
+    offset,
+  });
+}
+
+export async function searchItunesMusic(
+  query: string,
+  limit = 20,
+  offset = 0
+): Promise<OnlineSearchPage> {
+  if (!isTauriRuntime()) return { items: [], hasMore: false, nextOffset: 0 };
+  return invoke<OnlineSearchPage>("search_itunes_music", {
+    query,
+    limit,
+    offset,
+  });
+}
+
+export async function fetchTrackLyrics(params: {
+  trackPath: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  isOnline: boolean;
+}): Promise<LyricsPayload | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<LyricsPayload | null>("fetch_track_lyrics", params);
+}
+
+export async function downloadOnlineTrack(params: {
+  streamUrl: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  coverUrl: string | null;
+}): Promise<Track> {
+  return invoke<Track>("download_online_track", params);
+}
+
+export async function revealInFileManager(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("reveal_in_file_manager", { path });
+}
+
+export async function setWindowAlwaysOnTop(alwaysOnTop: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await getCurrentWindow().setAlwaysOnTop(alwaysOnTop);
+}
+
+export async function setMiniWindowMode(enabled: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const win = getCurrentWindow();
+  if (enabled) {
+    await win.setMinSize(new LogicalSize(360, 152));
+    await win.setSize(new LogicalSize(390, 160));
+    await win.setAlwaysOnTop(true);
+  } else {
+    await win.setAlwaysOnTop(false);
+    await win.setMinSize(new LogicalSize(960, 640));
+    await win.setSize(new LogicalSize(1200, 780));
+  }
+}
+
+export async function listenFileDrop(handlers: {
+  onEnter?: () => void;
+  onLeave?: () => void;
+  onDrop: (paths: string[]) => void;
+}): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) return () => {};
+  return getCurrentWindow().onDragDropEvent((event) => {
+    const type = event.payload.type;
+    if (type === "enter" || type === "over") {
+      handlers.onEnter?.();
+    } else if (type === "leave") {
+      handlers.onLeave?.();
+    } else if (type === "drop") {
+      handlers.onLeave?.();
+      handlers.onDrop(event.payload.paths);
+    }
+  });
+}
+
+export function searchNetease(query: string, limit: number, offset: number) {
+  return invoke<CatalogPage>("search_netease", { query, limit, offset });
+}
+
+export type NeteaseViewRequest =
+  | { action: "library" | "reload" | "resize" | "close" }
+  | { action: "song"; id: string };
+
+export function updateNeteaseView(request: NeteaseViewRequest) {
+  return invoke<void>("netease_view", { request });
+}
+
+export const qqMusic = {
+  login: () => invoke<QqStatus>("qq_login"),
+  status: () => invoke<QqStatus>("qq_status"),
+  logout: () => invoke<void>("qq_logout"),
+  playlists: () => invoke<QqPlaylist[]>("qq_playlists"),
+  songs: (id: string, page: number) => invoke<CatalogPage>("qq_songs", { id, page }),
+};

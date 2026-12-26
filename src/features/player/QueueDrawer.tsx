@@ -14,7 +14,10 @@ export function QueueDrawer() {
 
   return (
     <aside className="glass-panel flex h-full w-80 shrink-0 flex-col border-l border-white/[0.07]">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3.5">
+      <div
+        data-tauri-drag-region
+        className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.06] px-4"
+      >
         <div>
           <div className="text-sm font-medium text-zinc-100">当前播放队列</div>
           <div className="text-[11px] text-zinc-500">{queue.length} 首曲目</div>

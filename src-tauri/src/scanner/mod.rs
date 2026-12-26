@@ -12,6 +12,32 @@ use crate::models::{ScanProgressEvent, ScanSummary};
 
 pub const SCAN_PROGRESS_EVENT: &str = "library://scan-progress";
 
+const IGNORED_DIRS: &[&str] = &[
+    "node_modules",
+    ".git",
+    "venv",
+    ".venv",
+    "site-packages",
+    "__pycache__",
+    "target",
+    ".cache",
+];
+
+fn is_ignored_dir(entry: &walkdir::DirEntry) -> bool {
+    if !entry.file_type().is_dir() {
+        return false;
+    }
+    entry
+        .file_name()
+        .to_str()
+        .map(|name| {
+            IGNORED_DIRS
+                .iter()
+                .any(|ignored| ignored.eq_ignore_ascii_case(name))
+        })
+        .unwrap_or(false)
+}
+
 pub fn run_library_scan(
     app: &AppHandle,
     db: &Arc<DbState>,
@@ -29,6 +55,7 @@ pub fn run_library_scan(
         for entry in WalkDir::new(root)
             .follow_links(true)
             .into_iter()
+            .filter_entry(|e| !is_ignored_dir(e))
             .filter_map(Result::ok)
         {
             if entry.file_type().is_file() && is_supported_audio(entry.path()) {

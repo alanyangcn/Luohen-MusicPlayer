@@ -76,6 +76,9 @@ interface PlayerState {
   isMuted: boolean;
   repeatMode: RepeatMode;
   shuffle: boolean;
+  playbackRate: number;
+  sleepTimerEndAt: number | null;
+  sleepAfterCurrent: boolean;
   eqEnabled: boolean;
   eqGains: number[];
 
@@ -96,6 +99,10 @@ interface PlayerState {
   toggleMute: () => void;
   cycleRepeatMode: () => void;
   toggleShuffle: () => void;
+  setPlaybackRate: (rate: number) => void;
+  setSleepTimer: (minutes: number | null) => void;
+  setSleepAfterCurrent: (enabled: boolean) => void;
+  clearSleepTimer: () => void;
 
   setEqEnabled: (enabled: boolean) => void;
   setEqGain: (index: number, gain: number) => void;
@@ -140,6 +147,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   isMuted: initialPrefs.isMuted,
   repeatMode: initialPrefs.repeatMode,
   shuffle: initialPrefs.shuffle,
+  playbackRate: 1,
+  sleepTimerEndAt: null,
+  sleepAfterCurrent: false,
   eqEnabled: initialPrefs.eqEnabled,
   eqGains: initialPrefs.eqGains,
 
@@ -170,6 +180,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
 
     audioEngine.setVolume(volume, isMuted);
+    audioEngine.setPlaybackRate(get().playbackRate);
     audioEngine.applyEq(eqEnabled, eqGains);
     updateMediaSession(track);
 
@@ -177,13 +188,16 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       await audioEngine.loadAndPlay(url);
       if (reqId !== playbackRequestId) return;
       set({ isPlaying: true });
-      void useLibraryStore.getState().markTrackPlayed(track.id);
+      if (!track.isOnline && track.id > 0) {
+        void useLibraryStore.getState().markTrackPlayed(track.id);
+      }
     } catch (err) {
       if (reqId !== playbackRequestId) return;
       set({ isPlaying: false });
-      useToastStore
-        .getState()
-        .push(`无法播放「${track.title}」：${formatError(err)}`, "error");
+      const msg = track.isOnline
+        ? `「${track.title}」当前远端音频流不可用或格式受限，请尝试其他曲目`
+        : `无法播放「${track.title}」：${formatError(err)}`;
+      useToastStore.getState().push(msg, "error");
     }
   },
 
@@ -313,7 +327,14 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   next: async (manual = true) => {
-    const { queue, currentIndex, repeatMode, shuffle } = get();
+    const { queue, currentIndex, repeatMode, shuffle, sleepAfterCurrent } =
+      get();
+    if (!manual && sleepAfterCurrent) {
+      audioEngine.pause();
+      set({ isPlaying: false, sleepAfterCurrent: false });
+      useToastStore.getState().push("已按睡眠定时在当前歌曲结束后停止播放", "info");
+      return;
+    }
     if (queue.length === 0) return;
 
     if (!manual && repeatMode === "one") {
@@ -422,6 +443,34 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     });
   },
 
+  setPlaybackRate: (rate) => {
+    const clamped = Math.max(0.5, Math.min(2.0, rate));
+    audioEngine.setPlaybackRate(clamped);
+    set({ playbackRate: clamped });
+  },
+
+  setSleepTimer: (minutes) => {
+    if (minutes === null || minutes <= 0) {
+      set({ sleepTimerEndAt: null, sleepAfterCurrent: false });
+      return;
+    }
+    const endAt = Date.now() + minutes * 60 * 1000;
+    set({ sleepTimerEndAt: endAt, sleepAfterCurrent: false });
+    useToastStore.getState().push(`已设置 ${minutes} 分钟后自动暂停播放`, "info");
+  },
+
+  setSleepAfterCurrent: (enabled) => {
+    set({ sleepAfterCurrent: enabled, sleepTimerEndAt: null });
+    if (enabled) {
+      useToastStore.getState().push("将在当前歌曲播放完毕后自动停止", "info");
+    }
+  },
+
+  clearSleepTimer: () => {
+    set({ sleepTimerEndAt: null, sleepAfterCurrent: false });
+    useToastStore.getState().push("已取消睡眠定时", "info");
+  },
+
   setEqEnabled: (enabled) => {
     const s = get();
     audioEngine.applyEq(enabled, s.eqGains);
@@ -488,24 +537,30 @@ export function bindAudioListeners(): void {
   if (listenersBound || typeof window === "undefined") return;
   listenersBound = true;
 
-  const el = audioEngine.element;
-  el.addEventListener("timeupdate", () => {
-    const dur = Number.isFinite(el.duration) ? el.duration : 0;
-    usePlayerStore.getState()._syncTime(el.currentTime, dur);
-  });
-  el.addEventListener("loadedmetadata", () => {
-    const dur = Number.isFinite(el.duration) ? el.duration : 0;
-    usePlayerStore.getState()._syncTime(el.currentTime, dur);
-  });
-  el.addEventListener("ended", () => {
-    void usePlayerStore.getState().next(false);
-  });
-  el.addEventListener("pause", () => {
-    usePlayerStore.getState()._setPlaying(false);
-  });
-  el.addEventListener("play", () => {
-    usePlayerStore.getState()._setPlaying(true);
-  });
+  for (const el of audioEngine.allElements) {
+    el.addEventListener("timeupdate", () => {
+      if (!audioEngine.isActiveElement(el)) return;
+      const dur = Number.isFinite(el.duration) ? el.duration : 0;
+      usePlayerStore.getState()._syncTime(el.currentTime, dur);
+    });
+    el.addEventListener("loadedmetadata", () => {
+      if (!audioEngine.isActiveElement(el)) return;
+      const dur = Number.isFinite(el.duration) ? el.duration : 0;
+      usePlayerStore.getState()._syncTime(el.currentTime, dur);
+    });
+    el.addEventListener("ended", () => {
+      if (!audioEngine.isActiveElement(el)) return;
+      void usePlayerStore.getState().next(false);
+    });
+    el.addEventListener("pause", () => {
+      if (!audioEngine.isActiveElement(el)) return;
+      usePlayerStore.getState()._setPlaying(false);
+    });
+    el.addEventListener("play", () => {
+      if (!audioEngine.isActiveElement(el)) return;
+      usePlayerStore.getState()._setPlaying(true);
+    });
+  }
 
   if ("mediaSession" in navigator) {
     try {

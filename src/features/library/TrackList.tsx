@@ -3,7 +3,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
   ArrowUp,
+  FolderOpen,
   Heart,
+  Info,
   ListPlus,
   MoreHorizontal,
   Play,
@@ -11,9 +13,12 @@ import {
   Volume2,
 } from "lucide-react";
 import { CoverArt } from "@/components/CoverArt";
-import { formatAudioBadge, formatDurationMs } from "@/lib/format";
+import { formatAudioBadge, formatDurationMs, formatError } from "@/lib/format";
+import { revealInFileManager } from "@/lib/ipc";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { usePlayerStore } from "@/stores/playerStore";
+import { useToastStore } from "@/stores/toastStore";
+import { useUiStore } from "@/stores/uiStore";
 import type { SortField, Track } from "@/types/app";
 
 interface TrackListProps {
@@ -28,7 +33,30 @@ export function TrackList({
   showSortHeader = true,
 }: TrackListProps) {
   const parentRef = useRef<HTMLDivElement>(null);
-  const [menuTrackId, setMenuTrackId] = useState<number | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{
+    x: number;
+    y: number;
+    track: Track;
+    index: number;
+  } | null>(null);
+
+  const openFloatingMenu = (
+    clientX: number,
+    clientY: number,
+    track: Track,
+    index: number
+  ) => {
+    const menuWidth = 200;
+    const menuHeight = 290;
+    setCtxMenu({
+      x: Math.max(8, Math.min(clientX, window.innerWidth - menuWidth - 8)),
+      y: Math.max(8, Math.min(clientY, window.innerHeight - menuHeight - 8)),
+      track,
+      index,
+    });
+  };
+
+  const setDetailTrack = useUiStore((s) => s.setDetailTrack);
 
   const currentTrackId = usePlayerStore((s) => s.currentTrack?.id ?? null);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -75,7 +103,7 @@ export function TrackList({
     <div
       className="flex min-h-0 flex-1 flex-col"
       onClick={() => {
-        if (menuTrackId !== null) setMenuTrackId(null);
+        if (ctxMenu !== null) setCtxMenu(null);
       }}
     >
       {showSortHeader && (
@@ -145,6 +173,10 @@ export function TrackList({
                   width: "100%",
                   height: `${virtualRow.size}px`,
                   transform: `translateY(${virtualRow.start}px)`,
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  openFloatingMenu(e.clientX, e.clientY, track, virtualRow.index);
                 }}
                 onDoubleClick={() => {
                   if (isCurrent) {
@@ -252,91 +284,151 @@ export function TrackList({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setMenuTrackId(menuTrackId === track.id ? null : track.id);
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      openFloatingMenu(
+                        rect.right - 190,
+                        rect.bottom + 6,
+                        track,
+                        virtualRow.index
+                      );
                     }}
                     className="hidden rounded p-1 text-zinc-400 hover:bg-white/10 hover:text-white group-hover:block"
                     title="更多操作"
                   >
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
-
-                  {menuTrackId === track.id && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="glass-bar absolute top-8 right-0 z-40 w-44 rounded-xl border border-white/12 p-1.5 text-xs text-zinc-200 shadow-2xl"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playNextInQueue(track);
-                          setMenuTrackId(null);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        <span>下一首播放</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          appendToQueue(track);
-                          setMenuTrackId(null);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
-                      >
-                        <ListPlus className="h-3.5 w-3.5" />
-                        <span>添加到播放队列</span>
-                      </button>
-
-                      {playlists.length > 0 && (
-                        <>
-                          <div className="my-1 border-t border-white/10" />
-                          <div className="px-2.5 py-1 text-[10px] text-zinc-500">
-                            添加到歌单
-                          </div>
-                          {playlists.map((pl) => (
-                            <button
-                              key={pl.id}
-                              type="button"
-                              onClick={() => {
-                                void addTrackToExistingPlaylist(pl.id, track.id);
-                                setMenuTrackId(null);
-                              }}
-                              className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
-                            >
-                              {pl.name}
-                            </button>
-                          ))}
-                        </>
-                      )}
-
-                      {playlistId !== null && (
-                        <>
-                          <div className="my-1 border-t border-white/10" />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void removeTrackFromExistingPlaylist(
-                                playlistId,
-                                track.id
-                              );
-                              setMenuTrackId(null);
-                            }}
-                            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-400 hover:bg-rose-500/15"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            <span>从当前歌单移除</span>
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             );
           })}
         </div>
       </div>
+
+      {ctxMenu && (
+        <div
+          style={{ left: ctxMenu.x, top: ctxMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          className="glass-bar fixed z-50 w-48 rounded-xl border border-white/12 p-1.5 text-xs text-zinc-200 shadow-2xl"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              void playTracks(tracks, ctxMenu.index);
+              setCtxMenu(null);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          >
+            <Play className="h-3.5 w-3.5" />
+            <span>立即播放</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playNextInQueue(ctxMenu.track);
+              setCtxMenu(null);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          >
+            <ListPlus className="h-3.5 w-3.5" />
+            <span>下一首播放</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              appendToQueue(ctxMenu.track);
+              setCtxMenu(null);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          >
+            <ListPlus className="h-3.5 w-3.5" />
+            <span>添加到播放队列</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void handleToggleFavorite(ctxMenu.track);
+              setCtxMenu(null);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          >
+            <Heart
+              className={`h-3.5 w-3.5 ${
+                ctxMenu.track.isFavorite ? "fill-rose-400 text-rose-400" : ""
+              }`}
+            />
+            <span>{ctxMenu.track.isFavorite ? "取消喜欢" : "添加到我喜欢"}</span>
+          </button>
+          <div className="my-1 border-t border-white/10" />
+          <button
+            type="button"
+            onClick={() => {
+              setDetailTrack(ctxMenu.track);
+              setCtxMenu(null);
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+          >
+            <Info className="h-3.5 w-3.5" />
+            <span>查看曲目详情</span>
+          </button>
+          {!ctxMenu.track.isOnline && (
+            <button
+              type="button"
+              onClick={() => {
+                void revealInFileManager(ctxMenu.track.path).catch((err) => {
+                  useToastStore
+                    .getState()
+                    .push(`无法定位文件：${formatError(err)}`, "error");
+                });
+                setCtxMenu(null);
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>在 Finder 中显示</span>
+            </button>
+          )}
+          {playlists.length > 0 && (
+            <>
+              <div className="my-1 border-t border-white/10" />
+              <div className="px-2.5 py-1 text-[10px] text-zinc-500">
+                添加到歌单
+              </div>
+              {playlists.map((pl) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => {
+                    void addTrackToExistingPlaylist(pl.id, ctxMenu.track.id);
+                    setCtxMenu(null);
+                  }}
+                  className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left hover:bg-white/10"
+                >
+                  {pl.name}
+                </button>
+              ))}
+            </>
+          )}
+          {playlistId !== null && (
+            <>
+              <div className="my-1 border-t border-white/10" />
+              <button
+                type="button"
+                onClick={() => {
+                  void removeTrackFromExistingPlaylist(
+                    playlistId,
+                    ctxMenu.track.id
+                  );
+                  setCtxMenu(null);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-rose-400 hover:bg-rose-500/15"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>从当前歌单移除</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

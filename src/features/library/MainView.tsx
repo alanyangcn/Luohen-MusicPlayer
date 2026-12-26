@@ -7,6 +7,7 @@ import {
   Search,
   X,
 } from "lucide-react";
+import { DiscoverView } from "@/features/discover/DiscoverView";
 import { AlbumsView } from "@/features/library/AlbumsView";
 import { ArtistsView } from "@/features/library/ArtistsView";
 import { TrackList } from "@/features/library/TrackList";
@@ -27,6 +28,10 @@ const SECTION_META: Record<
   Exclude<NavSection, "playlist">,
   { title: string; subtitle: string }
 > = {
+  discover: {
+    title: "在线发现",
+    subtitle: "查看 QQ 音乐歌单、浏览网易云榜单、试听音乐与收听全球电台",
+  },
   songs: { title: "全部歌曲", subtitle: "本地无损与高解析音乐曲库" },
   albums: { title: "专辑", subtitle: "按专辑封面浏览你的音乐收藏" },
   artists: { title: "歌手", subtitle: "按音乐人快速检索曲目" },
@@ -50,6 +55,17 @@ export function MainView({ appInfo, ipcStatus, ipcError }: MainViewProps) {
   const rescanAll = useLibraryStore((s) => s.rescanAll);
 
   const playTracks = usePlayerStore((s) => s.playTracks);
+
+  const libraryStats = useMemo(() => {
+    const totalMs = tracks.reduce((acc, t) => acc + (t.durationMs || 0), 0);
+    const totalHours = (totalMs / 3_600_000).toFixed(1);
+    const losslessCount = tracks.filter((t) =>
+      ["FLAC", "WAV", "ALAC", "AIFF", "AIF"].includes(t.format.toUpperCase())
+    ).length;
+    const losslessPct =
+      tracks.length > 0 ? Math.round((losslessCount / tracks.length) * 100) : 0;
+    return { totalHours, losslessCount, losslessPct };
+  }, [tracks]);
 
   const filteredTracks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -98,25 +114,29 @@ export function MainView({ appInfo, ipcStatus, ipcError }: MainViewProps) {
         data-tauri-drag-region
         className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] px-6"
       >
-        <div className="relative w-72 max-w-full">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="搜索歌曲、歌手或专辑..."
-            className="w-full rounded-full border border-white/[0.08] bg-white/[0.05] py-1.5 pr-8 pl-9 text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-rose-400/50 focus:bg-white/[0.08] focus:outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+        {activeSection !== "discover" && activeSection !== "settings" ? (
+          <div className="relative w-72 max-w-full">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="搜索本地歌曲、歌手或专辑..."
+              className="w-full rounded-full border border-white/[0.08] bg-white/[0.05] py-1.5 pr-8 pl-9 text-xs text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-rose-400/50 focus:bg-white/[0.08] focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 text-zinc-500 hover:text-zinc-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        ) : (
+          <div data-tauri-drag-region className="flex-1" />
+        )}
 
         <div className="flex items-center gap-2.5">
           {isScanning && scanProgress && (
@@ -159,10 +179,14 @@ export function MainView({ appInfo, ipcStatus, ipcError }: MainViewProps) {
               <h1 className="text-2xl font-semibold tracking-tight text-white">
                 {meta.title}
               </h1>
-              <p className="mt-1 text-xs text-zinc-400">{meta.subtitle}</p>
+              <p className="mt-1 text-xs text-zinc-400">
+                {activeSection === "songs" && tracks.length > 0
+                  ? `${tracks.length} 首曲目 · 共 ${libraryStats.totalHours} 小时 · 无损占比 ${libraryStats.losslessPct}%（${libraryStats.losslessCount} 首）`
+                  : meta.subtitle}
+              </p>
             </div>
 
-            {activeSection !== "settings" && (
+            {activeSection !== "settings" && activeSection !== "discover" && (
               <div className="flex items-center gap-2">
                 {filteredTracks.length > 0 && (
                   <button
@@ -201,7 +225,9 @@ export function MainView({ appInfo, ipcStatus, ipcError }: MainViewProps) {
           </div>
         )}
 
-        {activeSection === "settings" ? (
+        {activeSection === "discover" ? (
+          <DiscoverView />
+        ) : activeSection === "settings" ? (
           <SettingsView />
         ) : activeSection === "playlist" && activePlaylistId !== null ? (
           <PlaylistView playlistId={activePlaylistId} />

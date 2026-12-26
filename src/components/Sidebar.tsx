@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Clock,
+  Compass,
   Disc3,
   Heart,
   ListMusic,
@@ -55,6 +56,29 @@ export function Sidebar() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 pb-4">
+        <div className="mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+          在线探索
+        </div>
+        <nav className="mb-5 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => setActiveSection("discover")}
+            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+              activeSection === "discover"
+                ? "bg-rose-500/15 text-rose-400"
+                : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
+            }`}
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <Compass className="h-4 w-4 shrink-0" />
+              <span className="truncate">在线发现</span>
+            </span>
+            <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-rose-300 uppercase">
+              FREE
+            </span>
+          </button>
+        </nav>
+
         <div className="mb-2 px-2.5 text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
           资料库
         </div>

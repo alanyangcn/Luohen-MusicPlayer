@@ -8,7 +8,7 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed right-5 bottom-24 z-50 flex flex-col gap-2">
+    <div className="pointer-events-none fixed right-5 bottom-24 z-[60] flex flex-col gap-2">
       {toasts.map((t) => (
         <div
           key={t.id}

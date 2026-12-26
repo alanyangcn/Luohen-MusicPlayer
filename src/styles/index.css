@@ -3,10 +3,22 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --surface-app: #0d0d10;
+    --surface-panel: rgba(22, 22, 28, 0.76);
+    --surface-bar: rgba(18, 18, 24, 0.88);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --scroll-thumb: rgba(255, 255, 255, 0.14);
+    --scroll-thumb-hover: rgba(255, 255, 255, 0.28);
   }
 
   html.light {
     color-scheme: light;
+    --surface-app: #f4f5f8;
+    --surface-panel: rgba(255, 255, 255, 0.82);
+    --surface-bar: rgba(255, 255, 255, 0.9);
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --scroll-thumb: rgba(15, 23, 42, 0.16);
+    --scroll-thumb-hover: rgba(15, 23, 42, 0.3);
   }
 
   html,
@@ -16,6 +28,7 @@
     width: 100%;
     margin: 0;
     padding: 0;
+    background: var(--surface-app);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
       "Helvetica Neue", "Microsoft YaHei", sans-serif;
   }
@@ -32,36 +45,67 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--scroll-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--scroll-thumb-hover);
+}
+
+.app-shell {
+  background: var(--surface-app);
 }
 
 .glass-panel {
-  background: rgba(22, 22, 28, 0.72);
+  background: var(--surface-panel);
   backdrop-filter: blur(28px) saturate(160%);
   -webkit-backdrop-filter: blur(28px) saturate(160%);
 }
 
 .glass-bar {
-  background: rgba(18, 18, 24, 0.84);
+  background: var(--surface-bar);
   backdrop-filter: blur(32px) saturate(180%);
   -webkit-backdrop-filter: blur(32px) saturate(180%);
 }
 
-/* Light theme surface adaptation */
+/* Semantic light-theme text & subtle surface overrides (no filter invert bugs) */
 html.light .app-shell {
-  background: #f5f5f7;
   color: #18181b;
-  filter: invert(0.92) hue-rotate(180deg);
 }
 
-html.light .app-shell img,
-html.light .app-shell canvas {
-  filter: invert(1) hue-rotate(180deg);
+html.light .app-shell .text-white {
+  color: #09090b;
+}
+
+html.light .app-shell .text-zinc-100,
+html.light .app-shell .text-zinc-200 {
+  color: #18181b;
+}
+
+html.light .app-shell .text-zinc-300 {
+  color: #3f3f46;
+}
+
+html.light .app-shell .text-zinc-400 {
+  color: #52525b;
+}
+
+html.light .app-shell .text-zinc-500 {
+  color: #71717a;
+}
+
+html.light .app-shell [class*="border-white/"] {
+  border-color: rgba(15, 23, 42, 0.09);
+}
+
+html.light .app-shell [class*="bg-white/"] {
+  background-color: rgba(15, 23, 42, 0.045);
+}
+
+html.light .app-shell .bg-rose-500,
+html.light .app-shell .bg-rose-500 span {
+  color: #ffffff;
 }
 
 /* Sleek range slider */
@@ -76,6 +120,23 @@ html.light .app-shell canvas {
   transition: transform 0.12s ease;
 }
 
+html.light .range-slider::-webkit-slider-thumb {
+  background: #f43f5e;
+}
+
 .range-slider:hover::-webkit-slider-thumb {
   transform: scale(1.2);
+}
+
+@keyframes slow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-slow-spin {
+  animation: slow-spin 18s linear infinite;
 }

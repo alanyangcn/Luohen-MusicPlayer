@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Base obsidian-to-indigo background gradient -->
+    <linearGradient id="bgBase" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#1E1633"/>
+      <stop offset="48%" stop-color="#141124"/>
+      <stop offset="100%" stop-color="#0B0A14"/>
+    </linearGradient>
+
+    <!-- Warm rose-magenta ambient glow -->
+    <radialGradient id="roseGlow" cx="34%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#FF3D77" stop-opacity="0.72"/>
+      <stop offset="42%" stop-color="#D9266F" stop-opacity="0.34"/>
+      <stop offset="78%" stop-color="#6D28D9" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0B0A14" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Secondary indigo-cyan rim glow -->
+    <radialGradient id="indigoGlow" cx="76%" cy="80%" r="58%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.52"/>
+      <stop offset="50%" stop-color="#4F46E5" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0B0A14" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Glass card rim border -->
+    <linearGradient id="borderRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+      <stop offset="30%" stop-color="#FF9EBB" stop-opacity="0.18"/>
+      <stop offset="70%" stop-color="#818CF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <!-- Frosted vinyl disc body -->
+    <radialGradient id="vinylBody" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#2A1F3D" stop-opacity="0.92"/>
+      <stop offset="58%" stop-color="#181326" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0F0C1A" stop-opacity="0.94"/>
+    </radialGradient>
+
+    <!-- Iridescent vinyl light sheen -->
+    <linearGradient id="vinylSheen" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FF7BA9" stop-opacity="0.45"/>
+      <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#A5B4FC" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0.42"/>
+    </linearGradient>
+
+    <!-- Center rose-gold label disc -->
+    <linearGradient id="centerCore" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FF5C8D"/>
+      <stop offset="52%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#9333EA"/>
+    </linearGradient>
+
+    <!-- Sculptural music note gradient -->
+    <linearGradient id="noteGrad" x1="25%" y1="10%" x2="75%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#FFF1F5"/>
+      <stop offset="100%" stop-color="#FBCFE8"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow for macOS squircle -->
+    <filter id="iconShadow" x="-12%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#000000" flood-opacity="0.46"/>
+    </filter>
+
+    <!-- Luminous shadow behind vinyl -->
+    <filter id="vinylShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#05030A" flood-opacity="0.62"/>
+    </filter>
+
+    <!-- Soft glow behind music note -->
+    <filter id="noteGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#FF2E6E" flood-opacity="0.55"/>
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="92" y="92" width="840" height="840" rx="188" ry="188"/>
+    </clipPath>
+  </defs>
+
+  <!-- Main macOS squircle icon body -->
+  <g filter="url(#iconShadow)">
+    <rect x="92" y="92" width="840" height="840" rx="188" ry="188" fill="url(#bgBase)"/>
+  </g>
+
+  <g clip-path="url(#squircleClip)">
+    <!-- Ambient radial gradients -->
+    <rect x="92" y="92" width="840" height="840" fill="url(#roseGlow)"/>
+    <rect x="92" y="92" width="840" height="840" fill="url(#indigoGlow)"/>
+
+    <!-- Top specular glass reflection -->
+    <ellipse cx="512" cy="110" rx="460" ry="180" fill="#FFFFFF" opacity="0.06"/>
+
+    <!-- Subtle acoustic wave arcs -->
+    <circle cx="512" cy="512" r="356" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2.5"/>
+    <circle cx="512" cy="512" r="392" fill="none" stroke="#FF7BA9" stroke-opacity="0.05" stroke-width="2"/>
+
+    <!-- Sleek frosted-glass vinyl record -->
+    <g filter="url(#vinylShadow)">
+      <circle cx="512" cy="512" r="312" fill="url(#vinylBody)"/>
+      <circle cx="512" cy="512" r="312" fill="url(#vinylSheen)"/>
+      <circle cx="512" cy="512" r="310.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="3"/>
+    </g>
+
+    <!-- Fine vinyl grooves -->
+    <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+      <circle cx="512" cy="512" r="278" stroke-opacity="0.065" stroke-width="2"/>
+      <circle cx="512" cy="512" r="254" stroke-opacity="0.05" stroke-width="1.8"/>
+      <circle cx="512" cy="512" r="230" stroke-opacity="0.065" stroke-width="2"/>
+      <circle cx="512" cy="512" r="206" stroke-opacity="0.045" stroke-width="1.8"/>
+    </g>
+
+    <!-- Specular curved light sweep across vinyl -->
+    <path d="M 272 340 A 295 295 0 0 1 686 272" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="16" stroke-linecap="round"/>
+    <path d="M 752 684 A 295 295 0 0 1 338 752" fill="none" stroke="#A5B4FC" stroke-opacity="0.14" stroke-width="14" stroke-linecap="round"/>
+
+    <!-- Luminous rose-violet center disc -->
+    <circle cx="512" cy="512" r="168" fill="url(#centerCore)"/>
+    <circle cx="512" cy="512" r="166.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="3"/>
+
+    <!-- Sculptural double-eighth music note -->
+    <g filter="url(#noteGlow)" transform="translate(512 512) scale(0.82) translate(-494 -512)">
+      <path
+        d="M 464 388 L 614 352 C 626 349 638 358 638 371 L 638 566 C 638 606 602 636 558 636 C 519 636 492 612 492 581 C 492 550 521 527 560 527 C 575 527 588 530 598 536 L 598 430 L 486 457 L 486 604 C 486 644 450 674 406 674 C 367 674 340 650 340 619 C 340 588 369 565 408 565 C 423 565 436 568 446 574 L 446 410 C 446 399 453 391 464 388 Z"
+        fill="url(#noteGrad)"
+      />
+    </g>
+  </g>
+
+  <!-- Crisp inner glass rim border -->
+  <rect x="93.5" y="93.5" width="837" height="837" rx="186.5" ry="186.5" fill="none" stroke="url(#borderRim)" stroke-width="3"/>
+</svg>

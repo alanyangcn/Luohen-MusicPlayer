@@ -11,8 +11,21 @@ export const EQ_PRESETS: Record<string, number[]> = {
   classical: [4, 3, 2, 1, 0, 0, 0, 2, 3, 4],
 };
 
+function isRemoteHttpStream(url: string): boolean {
+  if (!url.startsWith("http://") && !url.startsWith("https://")) return false;
+  if (
+    url.startsWith("http://asset.localhost") ||
+    url.startsWith("https://asset.localhost")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 class AudioEngine {
-  private audio: HTMLAudioElement;
+  private localAudio: HTMLAudioElement;
+  private remoteAudio: HTMLAudioElement;
+  private activeMode: "local" | "remote" = "local";
   private ctx: AudioContext | null = null;
   private sourceNode: MediaElementAudioSourceNode | null = null;
   private filters: BiquadFilterNode[] = [];
@@ -21,13 +34,25 @@ class AudioEngine {
   private eqGains: number[] = Array(EQ_FREQUENCIES.length).fill(0);
 
   constructor() {
-    this.audio = new Audio();
-    this.audio.preload = "metadata";
-    this.audio.crossOrigin = "anonymous";
+    this.localAudio = new Audio();
+    this.localAudio.preload = "metadata";
+    this.localAudio.crossOrigin = "anonymous";
+
+    // Remote streams avoid forced CORS anonymous so 3rd-party CDNs & radio streams play reliably
+    this.remoteAudio = new Audio();
+    this.remoteAudio.preload = "auto";
   }
 
-  get element(): HTMLAudioElement {
-    return this.audio;
+  get activeElement(): HTMLAudioElement {
+    return this.activeMode === "remote" ? this.remoteAudio : this.localAudio;
+  }
+
+  get allElements(): [HTMLAudioElement, HTMLAudioElement] {
+    return [this.localAudio, this.remoteAudio];
+  }
+
+  isActiveElement(el: HTMLAudioElement): boolean {
+    return el === this.activeElement;
   }
 
   private ensureAudioGraph() {
@@ -46,7 +71,7 @@ class AudioEngine {
 
     try {
       const ctx = new AudioCtx();
-      const source = ctx.createMediaElementSource(this.audio);
+      const source = ctx.createMediaElementSource(this.localAudio);
       const filters = EQ_FREQUENCIES.map((freq, idx) => {
         const filter = ctx.createBiquadFilter();
         filter.type =
@@ -83,31 +108,57 @@ class AudioEngine {
   }
 
   async loadAndPlay(src: string): Promise<void> {
-    this.ensureAudioGraph();
-    if (this.audio.src !== src) {
-      this.audio.src = src;
+    const remote = isRemoteHttpStream(src);
+    if (remote) {
+      this.localAudio.pause();
+      this.activeMode = "remote";
+      if (this.remoteAudio.src !== src) {
+        this.remoteAudio.src = src;
+      }
+      await this.remoteAudio.play();
+    } else {
+      this.remoteAudio.pause();
+      this.activeMode = "local";
+      this.ensureAudioGraph();
+      if (this.localAudio.src !== src) {
+        this.localAudio.src = src;
+      }
+      await this.localAudio.play();
     }
-    await this.audio.play();
   }
 
   async play(): Promise<void> {
-    this.ensureAudioGraph();
-    await this.audio.play();
+    if (this.activeMode === "local") {
+      this.ensureAudioGraph();
+    }
+    await this.activeElement.play();
   }
 
   pause(): void {
-    this.audio.pause();
+    this.localAudio.pause();
+    this.remoteAudio.pause();
   }
 
   seek(seconds: number): void {
     if (!Number.isFinite(seconds)) return;
-    const clamped = Math.max(0, Math.min(seconds, this.audio.duration || seconds));
-    this.audio.currentTime = clamped;
+    const el = this.activeElement;
+    const dur = Number.isFinite(el.duration) ? el.duration : seconds;
+    const clamped = Math.max(0, Math.min(seconds, dur));
+    el.currentTime = clamped;
   }
 
   setVolume(volume: number, muted: boolean): void {
-    this.audio.volume = Math.max(0, Math.min(1, volume));
-    this.audio.muted = muted;
+    const clamped = Math.max(0, Math.min(1, volume));
+    this.localAudio.volume = clamped;
+    this.localAudio.muted = muted;
+    this.remoteAudio.volume = clamped;
+    this.remoteAudio.muted = muted;
+  }
+
+  setPlaybackRate(rate: number): void {
+    const clamped = Math.max(0.5, Math.min(2.0, rate));
+    this.localAudio.playbackRate = clamped;
+    this.remoteAudio.playbackRate = clamped;
   }
 
   applyEq(enabled: boolean, gains: number[]): void {
@@ -122,7 +173,7 @@ class AudioEngine {
   }
 
   getFrequencyData(target: Uint8Array<ArrayBuffer>): boolean {
-    if (!this.analyser) return false;
+    if (this.activeMode !== "local" || !this.analyser) return false;
     this.analyser.getByteFrequencyData(target);
     return true;
   }

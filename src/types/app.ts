@@ -32,6 +32,30 @@ export interface Track {
   playCount: number;
   lastPlayedAt: number | null;
   addedAt: number;
+  isOnline?: boolean;
+  isLive?: boolean;
+  source?: string;
+}
+
+export interface OnlineTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationMs: number;
+  coverUrl: string | null;
+  streamUrl: string;
+  genre: string;
+  playCount: number;
+  format: string;
+  source: string;
+  isLive: boolean;
+}
+
+export interface OnlineSearchPage {
+  items: OnlineTrack[];
+  hasMore: boolean;
+  nextOffset: number;
 }
 
 export interface Playlist {
@@ -67,6 +91,7 @@ export interface LyricsPayload {
 }
 
 export type NavSection =
+  | "discover"
   | "songs"
   | "albums"
   | "artists"
@@ -79,3 +104,17 @@ export type SortField = "addedAt" | "title" | "artist" | "album" | "durationMs";
 export type SortOrder = "asc" | "desc";
 export type RepeatMode = "off" | "all" | "one";
 export type ThemeMode = "dark" | "light";
+
+export type CatalogSong = Pick<OnlineTrack, "id" | "title" | "artist" | "album" | "durationMs" | "coverUrl">;
+export type CatalogPage = Omit<OnlineSearchPage, "items"> & { items: CatalogSong[] };
+
+export interface QqStatus {
+  phase: "idle" | "connecting" | "waiting" | "scanned" | "expired" | "refused" | "failed" | "signedIn";
+  image: string | null;
+}
+
+export interface QqPlaylist {
+  id: string;
+  title: string;
+  count: number;
+}

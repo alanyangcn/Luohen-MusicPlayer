@@ -3,6 +3,7 @@ pub mod db;
 pub mod error;
 pub mod metadata;
 pub mod models;
+pub mod online;
 pub mod scanner;
 
 use std::sync::Arc;
@@ -32,7 +33,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .tooltip("Luohen MusicPlayer")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
-                if let Some(window) = app.get_webview_window("main") {
+                if let Some(window) = app.get_window("main") {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
@@ -59,7 +60,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(window) = app.get_webview_window("main") {
+                if let Some(window) = app.get_window("main") {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
@@ -77,6 +78,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(tokio::sync::Mutex::new(online::qq::QqAccount::default()))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let app_data_dir = app
@@ -90,7 +92,14 @@ pub fn run() {
 
             let db_path = app_data_dir.join("library.db");
             let cover_cache_dir = app_cache_dir.join("covers");
+            let lyrics_cache_dir = app_cache_dir.join("lyrics");
+            let downloads_dir = app
+                .path()
+                .audio_dir()
+                .unwrap_or_else(|_| app_data_dir.clone())
+                .join("LuohenDownloads");
             std::fs::create_dir_all(&cover_cache_dir)?;
+            std::fs::create_dir_all(&lyrics_cache_dir)?;
 
             let db = Arc::new(
                 DbState::open(&db_path)
@@ -100,6 +109,8 @@ pub fn run() {
             app.manage(AppState {
                 db,
                 cover_cache_dir,
+                lyrics_cache_dir,
+                downloads_dir,
             });
 
             #[cfg(desktop)]
@@ -115,25 +126,48 @@ pub fn run() {
                 api.prevent_close();
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::ping,
-            commands::get_app_info,
-            commands::add_music_folder,
-            commands::remove_music_folder,
-            commands::list_music_folders,
-            commands::scan_library,
-            commands::list_tracks,
-            commands::toggle_favorite,
-            commands::record_track_play,
-            commands::get_track_lyrics,
-            commands::list_playlists,
-            commands::create_playlist,
-            commands::rename_playlist,
-            commands::delete_playlist,
-            commands::get_playlist_tracks,
-            commands::add_track_to_playlist,
-            commands::remove_track_from_playlist,
-        ])
+        .invoke_handler({
+            let local: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+                commands::netease_view,
+                commands::qq_login,
+                commands::qq_status,
+                commands::qq_logout,
+                commands::qq_playlists,
+                commands::qq_songs,
+                commands::ping,
+                commands::get_app_info,
+                commands::add_music_folder,
+                commands::remove_music_folder,
+                commands::list_music_folders,
+                commands::scan_library,
+                commands::list_tracks,
+                commands::toggle_favorite,
+                commands::record_track_play,
+                commands::get_track_lyrics,
+                commands::list_playlists,
+                commands::create_playlist,
+                commands::rename_playlist,
+                commands::delete_playlist,
+                commands::get_playlist_tracks,
+                commands::add_track_to_playlist,
+                commands::remove_track_from_playlist,
+                commands::search_netease,
+                commands::search_online_tracks,
+                commands::get_trending_online_tracks,
+                commands::search_online_radio,
+                commands::search_itunes_music,
+                commands::fetch_track_lyrics,
+                commands::download_online_track,
+                commands::reveal_in_file_manager,
+            ];
+            move |invoke| {
+                if invoke.message.webview().label() != "main" {
+                    invoke.resolver.reject("untrusted webview");
+                    return true;
+                }
+                local(invoke)
+            }
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

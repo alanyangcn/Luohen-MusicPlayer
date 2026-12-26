@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Music2 } from "lucide-react";
 import { toAssetUrl } from "@/lib/ipc";
 
@@ -17,6 +17,10 @@ export function CoverArt({
 }: CoverArtProps) {
   const [failed, setFailed] = useState(false);
   const src = toAssetUrl(coverPath);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

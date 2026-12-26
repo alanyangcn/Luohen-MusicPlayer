@@ -81,3 +81,47 @@ pub struct LyricsPayload {
     pub source: String,
     pub raw_text: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineTrack {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: i64,
+    pub cover_url: Option<String>,
+    pub stream_url: String,
+    pub genre: String,
+    pub play_count: i64,
+    pub format: String,
+    pub source: String,
+    pub is_live: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineSearchPage {
+    pub items: Vec<OnlineTrack>,
+    pub has_more: bool,
+    pub next_offset: u32,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogSong {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_ms: i64,
+    pub cover_url: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogPage {
+    pub items: Vec<CatalogSong>,
+    pub has_more: bool,
+    pub next_offset: u32,
+}
